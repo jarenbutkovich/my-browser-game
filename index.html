@@ -1,210 +1,1423 @@
 
-// ========================================
-// MINECRAFT STYLE CHAT SYSTEM
-// ========================================
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BlockCraft 3D</title>
 
-const chatBox = document.createElement("div");
+<style>
+* { box-sizing: border-box; }
 
-chatBox.style.cssText = `
- position:fixed;
- left:15px;
- bottom:100px;
- width:420px;
- max-width:90vw;
- color:white;
- font-family:Arial;
- text-shadow:2px 2px black;
- display:none;
- z-index:20;
-`;
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #87ceeb;
+  font-family: Arial, sans-serif;
+  color: white;
+}
 
-chatBox.innerHTML = `
- <div id="chatMessages"
- style="
- height:180px;
- overflow-y:auto;
- background:#0005;
- padding:8px;
- margin-bottom:6px;
- "></div>
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 
- <input id="chatInput"
- placeholder="Chat..."
- maxlength="200"
- style="
- width:100%;
- padding:12px;
- background:#222d;
- color:white;
- border:2px solid #aaa;
- outline:none;
- font-size:16px;
- ">
-`;
+#crosshair {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%,-50%);
+  font-size: 25px;
+  color: white;
+  text-shadow: 1px 1px 3px black;
+  pointer-events: none;
+  z-index: 5;
+}
 
-document.body.appendChild(chatBox);
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
 
-const chatInput =
- document.getElementById("chatInput");
+#stats {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  background: #0008;
+  padding: 10px;
+  border-radius: 8px;
+  min-width: 190px;
+  font-size: 14px;
+}
 
-const chatMessages =
- document.getElementById("chatMessages");
+.bar {
+  height: 12px;
+  background: #333;
+  border: 1px solid #111;
+  margin: 4px 0 8px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  width: 100%;
+  transition: width .15s;
+}
+
+#healthFill { background: #e33; }
+#foodFill { background: #d99b35; }
+
+#hotbar {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  background: #111a;
+  padding: 6px;
+  border: 2px solid #aaa;
+  border-radius: 5px;
+}
+
+.slot {
+  width: 52px;
+  height: 52px;
+  border: 2px solid #777;
+  background: #333c;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  position: relative;
+}
+
+.slot.selected {
+  border: 3px solid white;
+  background: #777c;
+  transform: translateY(-5px);
+}
+
+.block-icon {
+  width: 23px;
+  height: 23px;
+  border: 2px solid #0005;
+  margin-bottom: 2px;
+}
+
+#help {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  padding: 10px;
+  background: #0009;
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+#message {
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  transform: translateX(-50%);
+  background: #0009;
+  padding: 9px 15px;
+  border-radius: 6px;
+  opacity: 0;
+  transition: opacity .2s;
+}
+
+#chatBox {
+  position: absolute;
+  bottom: 95px;
+  left: 18px;
+  width: min(420px, 90vw);
+  display: none;
+  pointer-events: auto;
+}
+
+#chatMessages {
+  max-height: 150px;
+  overflow-y: auto;
+  margin-bottom: 6px;
+  text-shadow: 1px 1px 2px black;
+  font-size: 14px;
+}
+
+#chatInput {
+  width: 100%;
+  padding: 11px;
+  color: white;
+  background: #111e;
+  border: 2px solid #aaa;
+  outline: none;
+  font-size: 15px;
+}
+
+#inventory {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%,-50%);
+  display: none;
+  pointer-events: auto;
+  background: #252525f2;
+  border: 3px solid #aaa;
+  padding: 18px;
+  width: min(440px, 92vw);
+  border-radius: 8px;
+}
+
+#inventory h2 { margin-top: 0; }
+
+#inventoryGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+
+.invItem {
+  background: #444;
+  border: 2px solid #888;
+  padding: 12px 5px;
+  text-align: center;
+  font-size: 12px;
+}
+
+#startScreen {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(#183b50cc,#07121eee);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+#startPanel {
+  background: #111d;
+  border: 2px solid #aaa;
+  padding: 30px;
+  border-radius: 12px;
+  width: min(480px, 90vw);
+}
+
+#startPanel h1 {
+  font-size: 42px;
+  margin: 0 0 8px;
+  color: #9be36a;
+  text-shadow: 3px 3px #345;
+}
+
+button {
+  background: #4d9c3d;
+  color: white;
+  border: 2px solid #b8e4a4;
+  padding: 12px 20px;
+  font-size: 17px;
+  cursor: pointer;
+  border-radius: 5px;
+}
+
+button:hover { background: #65b94f; }
+
+#weaponLabel {
+  position: absolute;
+  bottom: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 13px;
+  text-shadow: 1px 1px 3px black;
+}
+</style>
+</head>
+
+<body>
+
+<div id="startScreen">
+  <div id="startPanel">
+    <h1>BLOCKCRAFT 3D</h1>
+    <p>A block-building survival adventure</p>
+    <p>Explore, build, collect blocks, and discover the world.</p>
+    <button id="startButton">PLAY GAME</button>
+    <p style="font-size:12px;color:#ccc">
+      Click and drag to look around. This version uses drag-look
+      so it can work in embedded browser previews.
+    </p>
+  </div>
+</div>
+
+<div id="crosshair">+</div>
+
+<div id="hud">
+  <div id="stats">
+    <b>PLAYER STATUS</b>
+    <div>Health</div>
+    <div class="bar"><div class="fill" id="healthFill"></div></div>
+    <div>Hunger</div>
+    <div class="bar"><div class="fill" id="foodFill"></div></div>
+    <div id="armorText">Armor: 0</div>
+    <div id="positionText">Position: 0, 0, 0</div>
+  </div>
+
+  <div id="help">
+    <b>CONTROLS</b><br>
+    WASD — Move<br>
+    Mouse drag — Look<br>
+    Space — Jump<br>
+    Shift — Sprint<br>
+    Left click — Mine / attack<br>
+    Right click — Place block<br>
+    1–9 — Select hotbar<br>
+    E — Inventory<br>
+    T — Chat<br>
+    Esc — Release mouse-look
+  </div>
+
+  <div id="hotbar"></div>
+  <div id="weaponLabel"></div>
+  <div id="message"></div>
+
+  <div id="chatBox">
+    <div id="chatMessages"></div>
+    <input id="chatInput" placeholder="Type a message and press Enter..." maxlength="100">
+  </div>
+
+  <div id="inventory">
+    <h2>Inventory</h2>
+    <p id="inventoryText"></p>
+    <div id="inventoryGrid"></div>
+    <p>Press E or Escape to close.</p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+
+<script>
+/* =========================================================
+   1. GAME SETUP
+========================================================= */
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 25, 85);
+
+const camera = new THREE.PerspectiveCamera(
+  75,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  150
+);
+
+const renderer = new THREE.WebGLRenderer({ antialias: false });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const clock = new THREE.Clock();
+const raycaster = new THREE.Raycaster();
+
+const world = new Map();
+const blockMeshes = [];
+const mobs = [];
+const particles = [];
+
+let playing = false;
+let inventoryOpen = false;
+let chatOpen = false;
+let selectedSlot = 0;
+let health = 20;
+let hunger = 20;
+let armor = 0;
+let playerYVelocity = 0;
+let grounded = false;
+let yaw = 0;
+let pitch = 0;
+let isDragging = false;
+let lastMouseX = 0;
+let lastMouseY = 0;
+let dayTime = 0.25;
+let messageTimer = 0;
+let attackCooldown = 0;
+
+const player = {
+  x: 0,
+  y: 8,
+  z: 0,
+  speed: 5.5,
+  height: 1.8,
+  radius: 0.32
+};
+
+const keys = {};
+
+const materials = {};
+const blockDefinitions = {
+  grass:  { color: 0x55a83d, name: "Grass" },
+  dirt:   { color: 0x80502d, name: "Dirt" },
+  stone:  { color: 0x858585, name: "Stone" },
+  sand:   { color: 0xd9c27b, name: "Sand" },
+  wood:   { color: 0x80512d, name: "Oak Log" },
+  leaves: { color: 0x287b31, name: "Leaves" },
+  water:  { color: 0x328ad0, name: "Water" },
+  coal:   { color: 0x303030, name: "Coal Ore" },
+  iron:   { color: 0xb2a08c, name: "Iron Ore" },
+  gold:   { color: 0xe6bd37, name: "Gold Ore" },
+  diamond:{ color: 0x35d8d1, name: "Diamond Ore" },
+  planks: { color: 0xb17a42, name: "Oak Planks" },
+  glass:  { color: 0xb5e9ed, name: "Glass" },
+  brick:  { color: 0x9c493c, name: "Brick" }
+};
+
+for (const [type, info] of Object.entries(blockDefinitions)) {
+  materials[type] = new THREE.MeshLambertMaterial({
+    color: info.color,
+    transparent: type === "water" || type === "glass",
+    opacity: type === "water" ? 0.72 : type === "glass" ? 0.45 : 1
+  });
+}
+
+const blockGeometry = new THREE.BoxGeometry(1, 1, 1);
+
+/* =========================================================
+   2. LIGHTING AND SKY
+========================================================= */
+
+const ambientLight = new THREE.HemisphereLight(0xc8e5ff, 0x66513a, 1.3);
+scene.add(ambientLight);
+
+const sun = new THREE.DirectionalLight(0xffffff, 1.4);
+sun.position.set(30, 45, 20);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -45;
+sun.shadow.camera.right = 45;
+sun.shadow.camera.top = 45;
+sun.shadow.camera.bottom = -45;
+scene.add(sun);
+
+const sunBall = new THREE.Mesh(
+  new THREE.SphereGeometry(3, 12, 12),
+  new THREE.MeshBasicMaterial({ color: 0xfff1a1 })
+);
+scene.add(sunBall);
+
+/* =========================================================
+   3. BLOCK WORLD
+========================================================= */
+
+function blockKey(x, y, z) {
+  return `${x},${y},${z}`;
+}
+
+function getBlock(x, y, z) {
+  return world.get(blockKey(x, y, z));
+}
+
+function addBlock(x, y, z, type) {
+  x = Math.round(x);
+  y = Math.round(y);
+  z = Math.round(z);
+
+  const key = blockKey(x, y, z);
+  if (world.has(key)) return;
+
+  if (!materials[type]) type = "dirt";
+
+  const mesh = new THREE.Mesh(blockGeometry, materials[type]);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = type !== "water";
+  mesh.receiveShadow = true;
+  mesh.userData = { x, y, z, type };
+
+  scene.add(mesh);
+  world.set(key, mesh);
+  blockMeshes.push(mesh);
+}
+
+function removeBlock(x, y, z) {
+  const key = blockKey(x, y, z);
+  const mesh = world.get(key);
+  if (!mesh) return false;
+
+  scene.remove(mesh);
+  world.delete(key);
+
+  const index = blockMeshes.indexOf(mesh);
+  if (index >= 0) blockMeshes.splice(index, 1);
+
+  return true;
+}
+
+function terrainHeight(x, z) {
+  const hills =
+    Math.sin(x * 0.19) * 1.5 +
+    Math.cos(z * 0.17) * 1.5 +
+    Math.sin((x + z) * 0.11) * 1.2;
+
+  return Math.floor(3 + hills);
+}
+
+function seededRandom(x, z) {
+  const value = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
+  return value - Math.floor(value);
+}
+
+function makeTree(x, y, z) {
+  for (let i = 0; i < 4; i++) {
+    addBlock(x, y + i, z, "wood");
+  }
+
+  for (let dx = -2; dx <= 2; dx++) {
+    for (let dz = -2; dz <= 2; dz++) {
+      for (let dy = 2; dy <= 5; dy++) {
+        const distance = Math.abs(dx) + Math.abs(dz) + Math.abs(dy - 3);
+        if (distance < 5 && !(dx === 0 && dz === 0 && dy < 4)) {
+          addBlock(x + dx, y + dy, z + dz, "leaves");
+        }
+      }
+    }
+  }
+}
+
+function generateWorld() {
+  for (let x = -24; x <= 24; x++) {
+    for (let z = -24; z <= 24; z++) {
+      const height = terrainHeight(x, z);
+
+      for (let y = -3; y <= height; y++) {
+        let type = "stone";
+
+        if (y === height) {
+          type = height <= 2 ? "sand" : "grass";
+        } else if (y > height - 3) {
+          type = "dirt";
+        }
+
+        // Small underground ore deposits.
+        if (y < height - 2) {
+          const r = seededRandom(x * 3 + y, z * 5 - y);
+          if (r > 0.985) type = "diamond";
+          else if (r > 0.965) type = "gold";
+          else if (r > 0.93) type = "iron";
+          else if (r > 0.88) type = "coal";
+        }
+
+        // A few shallow spaces give the terrain some cave-like pockets.
+        const caveNoise = Math.sin(x * 0.8 + y * 1.3) *
+                          Math.cos(z * 0.7 - y * 0.9);
+        if (y < 1 && y > -3 && caveNoise > 0.93) continue;
+
+        addBlock(x, y, z, type);
+      }
+
+      if (height <= 2) {
+        addBlock(x, 3, z, "water");
+      }
+
+      const treeChance = seededRandom(x + 50, z - 30);
+      if (treeChance > 0.975 && height > 2 &&
+          Math.abs(x) > 3 && Math.abs(z) > 3) {
+        makeTree(x, height + 1, z);
+      }
+    }
+  }
+
+  // A small starter clearing.
+  for (let x = -2; x <= 2; x++) {
+    for (let z = -2; z <= 2; z++) {
+      const h = terrainHeight(x, z);
+      if (h > 2) {
+        for (let y = h + 1; y <= h + 6; y++) {
+          removeBlock(x, y, z);
+        }
+      }
+    }
+  }
+}
+
+/* =========================================================
+   4. PLAYER AND MOVEMENT
+========================================================= */
+
+function updateCamera() {
+  camera.position.set(
+    player.x,
+    player.y + 1.55,
+    player.z
+  );
+
+  camera.rotation.order = "YXZ";
+  camera.rotation.y = yaw;
+  camera.rotation.x = pitch;
+}
+
+function isSolidAt(x, y, z) {
+  const block = getBlock(
+    Math.round(x),
+    Math.round(y),
+    Math.round(z)
+  );
+
+  return block && block.userData.type !== "water" &&
+         block.userData.type !== "leaves" &&
+         block.userData.type !== "glass";
+}
+
+function playerCollides(nextX, nextY, nextZ) {
+  const r = player.radius;
+  const feet = nextY;
+  const head = nextY + player.height;
+
+  for (let x = Math.floor(nextX-r); x <= Math.floor(nextX+r); x++) {
+    for (let z = Math.floor(nextZ-r); z <= Math.floor(nextZ+r); z++) {
+      for (let y = Math.floor(feet); y <= Math.floor(head); y++) {
+        if (isSolidAt(x, y, z)) {
+          const blockTop = y + 0.5;
+          const blockBottom = y - 0.5;
+
+          if (head > blockBottom + 0.02 && feet < blockTop - 0.02) {
+            return true;
+          }
+        }
+      }
+    }
+  }
+
+  return false;
+}
+
+function movePlayer(delta) {
+  if (!playing || inventoryOpen || chatOpen) return;
+
+  const forward = new THREE.Vector3(
+    -Math.sin(yaw), 0, -Math.cos(yaw)
+  );
+
+  const right = new THREE.Vector3(
+    Math.cos(yaw), 0, -Math.sin(yaw)
+  );
+
+  const movement = new THREE.Vector3();
+
+  if (keys.KeyW) movement.add(forward);
+  if (keys.KeyS) movement.sub(forward);
+  if (keys.KeyD) movement.add(right);
+  if (keys.KeyA) movement.sub(right);
+
+  if (movement.length() > 0) movement.normalize();
+
+  const sprinting = keys.ShiftLeft || keys.ShiftRight;
+  const speed = sprinting ? 8 : player.speed;
+
+  const nextX = player.x + movement.x * speed * delta;
+  const nextZ = player.z + movement.z * speed * delta;
+
+  if (!playerCollides(nextX, player.y, player.z)) {
+    player.x = nextX;
+  }
+
+  if (!playerCollides(player.x, player.y, nextZ)) {
+    player.z = nextZ;
+  }
+
+  if (keys.Space && grounded) {
+    playerYVelocity = 8.5;
+    grounded = false;
+  }
+
+  playerYVelocity -= 22 * delta;
+
+  const nextY = player.y + playerYVelocity * delta;
+
+  if (playerCollides(player.x, nextY, player.z)) {
+    if (playerYVelocity < 0) grounded = true;
+    playerYVelocity = 0;
+  } else {
+    player.y = nextY;
+    grounded = false;
+  }
+
+  if (player.y < -10) {
+    player.x = 0;
+    player.z = 0;
+    player.y = 12;
+    health = Math.max(1, health - 4);
+  }
+}
+
+/* =========================================================
+   5. MOUSE LOOK
+========================================================= */
+
+renderer.domElement.addEventListener("mousedown", event => {
+  if (!playing || inventoryOpen || chatOpen) return;
+  isDragging = true;
+  lastMouseX = event.clientX;
+  lastMouseY = event.clientY;
+});
+
+window.addEventListener("mouseup", () => {
+  isDragging = false;
+});
+
+window.addEventListener("mousemove", event => {
+  if (!isDragging || !playing || inventoryOpen || chatOpen) return;
+
+  const dx = event.clientX - lastMouseX;
+  const dy = event.clientY - lastMouseY;
+
+  yaw -= dx * 0.004;
+  pitch -= dy * 0.004;
+  pitch = Math.max(-1.45, Math.min(1.45, pitch));
+
+  lastMouseX = event.clientX;
+  lastMouseY = event.clientY;
+});
+
+renderer.domElement.addEventListener("contextmenu", event => {
+  event.preventDefault();
+});
+
+/* =========================================================
+   6. HOTBAR AND BLOCK ITEMS
+========================================================= */
+
+const hotbarItems = [
+  "grass", "dirt", "stone", "wood", "planks",
+  "sand", "glass", "brick", "sword"
+];
+
+const itemCounts = {
+  grass: 32,
+  dirt: 48,
+  stone: 32,
+  wood: 16,
+  planks: 24,
+  sand: 16,
+  glass: 8,
+  brick: 12,
+  coal: 0,
+  iron: 0,
+  gold: 0,
+  diamond: 0
+};
+
+function itemName(type) {
+  if (type === "sword") return "Sword";
+  if (type === "mace") return "Mace";
+  return blockDefinitions[type]?.name || type;
+}
+
+function buildHotbar() {
+  const bar = document.getElementById("hotbar");
+  bar.innerHTML = "";
+
+  hotbarItems.forEach((type, index) => {
+    const slot = document.createElement("div");
+    slot.className = "slot" + (index === selectedSlot ? " selected" : "");
+
+    const icon = document.createElement("div");
+    icon.className = "block-icon";
+
+    if (materials[type]) {
+      icon.style.background = "#" + blockDefinitions[type].color.toString(16).padStart(6,"0");
+    } else {
+      icon.textContent = type === "sword" ? "⚔" : "✦";
+      icon.style.fontSize = "20px";
+      icon.style.border = "none";
+    }
+
+    const label = document.createElement("span");
+    label.textContent = `${index + 1}: ${itemName(type)}`;
+
+    slot.appendChild(icon);
+    slot.appendChild(label);
+    bar.appendChild(slot);
+  });
+
+  document.getElementById("weaponLabel").textContent =
+    "Selected: " + itemName(hotbarItems[selectedSlot]);
+}
+
+function selectSlot(index) {
+  if (index < 0 || index >= hotbarItems.length) return;
+  selectedSlot = index;
+  buildHotbar();
+}
+
+/* =========================================================
+   7. WEAPONS: SWORD AND MACE
+========================================================= */
+
+const weaponGroup = new THREE.Group();
+camera.add(weaponGroup);
+scene.add(camera);
+
+const woodMaterial = new THREE.MeshLambertMaterial({ color: 0x704322 });
+const darkMetal = new THREE.MeshLambertMaterial({ color: 0x343a43 });
+const silverMetal = new THREE.MeshLambertMaterial({ color: 0x9da9b4 });
+const goldMetal = new THREE.MeshLambertMaterial({ color: 0xd4a735 });
+
+function weaponBox(w, h, d, material, x, y, z) {
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    material
+  );
+  mesh.position.set(x, y, z);
+  weaponGroup.add(mesh);
+  return mesh;
+}
+
+function clearWeapon() {
+  while (weaponGroup.children.length) {
+    weaponGroup.remove(weaponGroup.children[0]);
+  }
+}
+
+function createSword() {
+  clearWeapon();
+
+  // Handle.
+  weaponBox(0.09, 0.34, 0.09, woodMaterial, 0, -0.22, 0);
+
+  // Guard.
+  weaponBox(0.38, 0.08, 0.12, goldMetal, 0, -0.02, 0);
+
+  // Blade.
+  weaponBox(0.15, 0.75, 0.10, silverMetal, 0, 0.39, 0);
+
+  // Dark central blade detail.
+  weaponBox(0.045, 0.58, 0.015, darkMetal, 0, 0.4, -0.057);
+}
+
+function createMinecraftStyleMace() {
+  clearWeapon();
+
+  // Long dark wooden handle.
+  weaponBox(0.105, 0.95, 0.105, woodMaterial, 0, -0.12, 0);
+
+  // Handle grip bands.
+  weaponBox(0.13, 0.07, 0.13, darkMetal, 0, -0.48, 0);
+  weaponBox(0.13, 0.07, 0.13, goldMetal, 0, 0.20, 0);
+
+  // Thick mace head.
+  weaponBox(0.48, 0.34, 0.48, darkMetal, 0, 0.55, 0);
+
+  // Metallic center face.
+  weaponBox(0.31, 0.22, 0.51, silverMetal, 0, 0.55, 0);
+  weaponBox(0.51, 0.22, 0.31, silverMetal, 0, 0.55, 0);
+
+  // Raised center detail.
+  weaponBox(0.19, 0.42, 0.19, goldMetal, 0, 0.58, 0);
+
+  // Four broad head flanges.
+  weaponBox(0.13, 0.43, 0.58, darkMetal, 0.26, 0.55, 0);
+  weaponBox(0.13, 0.43, 0.58, darkMetal, -0.26, 0.55, 0);
+  weaponBox(0.58, 0.43, 0.13, darkMetal, 0, 0.55, 0.26);
+  weaponBox(0.58, 0.43, 0.13, darkMetal, 0, 0.55, -0.26);
+
+  // Bright accents on the head.
+  weaponBox(0.08, 0.25, 0.62, goldMetal, 0, 0.55, 0);
+  weaponBox(0.62, 0.25, 0.08, goldMetal, 0, 0.55, 0);
+
+  weaponGroup.position.set(0.55, -0.48, -0.9);
+  weaponGroup.rotation.set(-0.12, -0.2, -0.12);
+}
+
+function equipSelectedWeapon() {
+  const type = hotbarItems[selectedSlot];
+
+  if (type === "mace") createMinecraftStyleMace();
+  else if (type === "sword") createSword();
+  else clearWeapon();
+}
+
+let swinging = false;
+let swingTimer = 0;
+
+function swingWeapon() {
+  if (swinging || !playing || inventoryOpen || chatOpen) return;
+
+  const type = hotbarItems[selectedSlot];
+  if (type !== "sword" && type !== "mace") return;
+
+  swinging = true;
+  swingTimer = 0.28;
+  attackMobs(type);
+}
+
+function updateWeapon(delta) {
+  if (!swinging) return;
+
+  swingTimer -= delta;
+  const progress = 1 - Math.max(0, swingTimer) / 0.28;
+
+  weaponGroup.rotation.x = -Math.sin(progress * Math.PI) * 1.1;
+  weaponGroup.rotation.y = -Math.sin(progress * Math.PI) * 0.6;
+
+  if (swingTimer <= 0) {
+    swinging = false;
+    weaponGroup.rotation.set(0, 0, 0);
+  }
+}
+
+/* =========================================================
+   8. BLOCK MINING AND PLACING
+========================================================= */
+
+function getTargetBlock() {
+  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+  raycaster.far = 6;
+
+  const hits = raycaster.intersectObjects(blockMeshes, false);
+  return hits.length ? hits[0] : null;
+}
+
+function mineBlock() {
+  const target = getTargetBlock();
+  if (!target) return;
+
+  const mesh = target.object;
+  const { x, y, z, type } = mesh.userData;
+
+  if (type === "water") return;
+
+  const selected = hotbarItems[selectedSlot];
+  if (selected === "sword" || selected === "mace") {
+    swingWeapon();
+    return;
+  }
+
+  if (removeBlock(x, y, z)) {
+    if (itemCounts[type] !== undefined) {
+      itemCounts[type] += 1;
+    } else {
+      itemCounts.dirt = (itemCounts.dirt || 0) + 1;
+    }
+
+    showMessage("Collected " + itemName(type));
+    updateInventory();
+  }
+}
+
+function placeBlock() {
+  const selected = hotbarItems[selectedSlot];
+
+  if (!materials[selected]) return;
+  if ((itemCounts[selected] || 0) <= 0) {
+    showMessage("You don't have any " + itemName(selected));
+    return;
+  }
+
+  const target = getTargetBlock();
+  if (!target) return;
+
+  const normal = target.face.normal.clone();
+  const position = target.object.position.clone().add(normal);
+
+  const x = Math.round(position.x);
+  const y = Math.round(position.y);
+  const z = Math.round(position.z);
+
+  // Do not place a block inside the player.
+  const closeToPlayer =
+    Math.abs(x - player.x) < 1 &&
+    Math.abs(z - player.z) < 1 &&
+    y >= player.y - 1 &&
+    y <= player.y + 2;
+
+  if (closeToPlayer || getBlock(x, y, z)) return;
+
+  addBlock(x, y, z, selected);
+  itemCounts[selected]--;
+  updateInventory();
+}
+
+/* =========================================================
+   9. MOBS
+========================================================= */
+
+function makeMobPart(parent, width, height, depth, color, x, y, z) {
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(width, height, depth),
+    new THREE.MeshLambertMaterial({ color })
+  );
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+function createMob(type, x, z) {
+  const group = new THREE.Group();
+  const y = terrainHeight(Math.round(x), Math.round(z)) + 0.7;
+
+  let bodyColor = 0x4c9b45;
+  let headColor = 0x55aa4c;
+  let width = 0.65;
+  let height = 1.1;
+
+  if (type === "zombie") {
+    bodyColor = 0x286a9b;
+    headColor = 0x50a16a;
+  } else if (type === "creeper") {
+    bodyColor = 0x269b3c;
+    headColor = 0x269b3c;
+    width = 0.55;
+    height = 1.25;
+  } else if (type === "pig") {
+    bodyColor = 0xe58a9a;
+    headColor = 0xf2a0aa;
+  } else if (type === "cow") {
+    bodyColor = 0x8d5940;
+    headColor = 0xeee0c9;
+  }
+
+  makeMobPart(group, width, 0.65, 0.42, bodyColor, 0, 0.25, 0);
+  makeMobPart(group, 0.42, 0.42, 0.42, headColor, 0, 0.78, -0.02);
+
+  if (type === "creeper") {
+    makeMobPart(group, 0.12, 0.12, 0.03, 0x111111, -0.1, 0.82, -0.24);
+    makeMobPart(group, 0.12, 0.12, 0.03, 0x111111, 0.1, 0.82, -0.24);
+    makeMobPart(group, 0.12, 0.17, 0.03, 0x111111, 0, 0.65, -0.24);
+  } else {
+    makeMobPart(group, 0.07, 0.07, 0.03, 0x111111, -0.09, 0.82, -0.24);
+    makeMobPart(group, 0.07, 0.07, 0.03, 0x111111, 0.09, 0.82, -0.24);
+  }
+
+  for (let i = 0; i < 4; i++) {
+    const leg = makeMobPart(
+      group, 0.15, 0.42, 0.15,
+      type === "cow" ? 0x55402d : bodyColor,
+      i % 2 ? 0.2 : -0.2,
+      -0.28,
+      i < 2 ? -0.13 : 0.13
+    );
+    leg.userData.legIndex = i;
+  }
+
+  group.position.set(x, y, z);
+  scene.add(group);
+
+  mobs.push({
+    type,
+    group,
+    x,
+    z,
+    health: type === "zombie" || type === "creeper" ? 10 : 6,
+    speed: type === "zombie" ? 1.5 : type === "creeper" ? 1.2 : 0.6,
+    direction: Math.random() * Math.PI * 2,
+    turnTimer: Math.random() * 3,
+    attackTimer: 0
+  });
+}
+
+function spawnMobs() {
+  const types = ["zombie", "creeper", "pig", "cow", "pig", "cow"];
+
+  types.forEach((type, i) => {
+    const x = (i % 3 - 1) * 8 + 5;
+    const z = Math.floor(i / 3) * 9 - 5;
+    createMob(type, x, z);
+  });
+}
+
+function updateMobs(delta) {
+  for (const mob of mobs) {
+    const dx = player.x - mob.x;
+    const dz = player.z - mob.z;
+    const distance = Math.sqrt(dx * dx + dz * dz);
+
+    const hostile = mob.type === "zombie" || mob.type === "creeper";
+
+    mob.turnTimer -= delta;
+    mob.attackTimer -= delta;
+
+    if (hostile && distance < 9) {
+      mob.direction = Math.atan2(dx, dz);
+      if (distance > 1.4) {
+        mob.x += Math.sin(mob.direction) * mob.speed * delta;
+        mob.z += Math.cos(mob.direction) * mob.speed * delta;
+      } else if (mob.attackTimer <= 0) {
+        health = Math.max(0, health - (armor > 0 ? 1 : 2));
+        mob.attackTimer = 1.4;
+        showMessage("A " + mob.type + " hit you!");
+      }
+    } else {
+      if (mob.turnTimer <= 0) {
+        mob.direction += (Math.random() - 0.5) * 2;
+        mob.turnTimer = 2 + Math.random() * 3;
+      }
+
+      mob.x += Math.sin(mob.direction) * mob.speed * delta;
+      mob.z += Math.cos(mob.direction) * mob.speed * delta;
+    }
+
+    const ground = terrainHeight(Math.round(mob.x), Math.round(mob.z));
+    mob.group.position.set(mob.x, ground + 0.7, mob.z);
+    mob.group.rotation.y = mob.direction;
+
+    mob.group.children.forEach(part => {
+      if (part.userData.legIndex !== undefined) {
+        part.rotation.x = Math.sin(performance.now() * 0.008 +
+          part.userData.legIndex * Math.PI) * 0.25;
+      }
+    });
+  }
+}
+
+function attackMobs(weapon) {
+  let hitSomething = false;
+
+  for (const mob of mobs) {
+    const dx = mob.x - player.x;
+    const dz = mob.z - player.z;
+    const distance = Math.sqrt(dx * dx + dz * dz);
+
+    const direction = new THREE.Vector3(
+      -Math.sin(yaw), 0, -Math.cos(yaw)
+    );
+
+    const toward = new THREE.Vector3(dx, 0, dz).normalize();
+    const facing = direction.dot(toward);
+
+    if (distance < 3.2 && facing > 0.25) {
+      mob.health -= weapon === "mace" ? 6 : 4;
+      hitSomething = true;
+
+      if (mob.health <= 0) {
+        scene.remove(mob.group);
+        mobs.splice(mobs.indexOf(mob), 1);
+      }
+
+      break;
+    }
+  }
+
+  if (!hitSomething) showMessage("Swing!");
+}
+
+/* =========================================================
+   10. ARMOR AND INVENTORY
+========================================================= */
+
+const armorItems = {
+  helmet: false,
+  chestplate: false,
+  leggings: false,
+  boots: false
+};
+
+function equipArmor(slot) {
+  armorItems[slot] = !armorItems[slot];
+  armor = Object.values(armorItems).filter(Boolean).length * 2;
+  updateInventory();
+  showMessage(armorItems[slot] ? "Equipped " + slot : "Unequipped " + slot);
+}
+
+function updateInventory() {
+  const grid = document.getElementById("inventoryGrid");
+  grid.innerHTML = "";
+
+  for (const [type, amount] of Object.entries(itemCounts)) {
+    const item = document.createElement("div");
+    item.className = "invItem";
+    item.textContent = itemName(type) + ": " + amount;
+    grid.appendChild(item);
+  }
+
+  const armorSlots = document.createElement("div");
+  armorSlots.className = "invItem";
+  armorSlots.style.gridColumn = "1 / -1";
+  armorSlots.innerHTML = `
+    <b>Armor Equipment</b><br>
+    <button onclick="equipArmor('helmet')">Helmet ${armorItems.helmet ? "✓" : "+"}</button>
+    <button onclick="equipArmor('chestplate')">Chest ${armorItems.chestplate ? "✓" : "+"}</button>
+    <button onclick="equipArmor('leggings')">Legs ${armorItems.leggings ? "✓" : "+"}</button>
+    <button onclick="equipArmor('boots')">Boots ${armorItems.boots ? "✓" : "+"}</button>
+  `;
+
+  grid.appendChild(armorSlots);
+
+  document.getElementById("inventoryText").textContent =
+    "Armor protection: " + armor;
+}
+
+/* =========================================================
+   11. CHAT
+========================================================= */
+
+const chatBox = document.getElementById("chatBox");
+const chatInput = document.getElementById("chatInput");
+const chatMessages = document.getElementById("chatMessages");
 
 function addChatMessage(message) {
-
- const line=document.createElement("div");
-
- line.textContent=message;
-
- line.style.marginBottom="5px";
-
- chatMessages.appendChild(line);
-
- while(chatMessages.children.length>30) {
-  chatMessages.removeChild(
-   chatMessages.firstChild
-  );
- }
-
- chatMessages.scrollTop=chatMessages.scrollHeight;
+  const line = document.createElement("div");
+  line.textContent = message;
+  chatMessages.appendChild(line);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
 }
 
 function openChat() {
-
- chatBox.style.display="block";
- chatInput.focus();
-
+  chatOpen = true;
+  chatBox.style.display = "block";
+  chatInput.focus();
+  isDragging = false;
 }
 
 function closeChat() {
-
- chatBox.style.display="none";
- chatInput.blur();
-
+  chatOpen = false;
+  chatBox.style.display = "none";
+  chatInput.blur();
 }
 
-chatInput.addEventListener("keydown",e=>{
+chatInput.addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    const message = chatInput.value.trim();
 
- if(e.key==="Enter") {
+    if (message) {
+      addChatMessage("You: " + message);
+    }
 
-  const message=chatInput.value.trim();
-
-  if(message) {
-   addChatMessage("<Player> "+message);
+    chatInput.value = "";
+    closeChat();
   }
 
-  chatInput.value="";
-  closeChat();
- }
+  if (event.key === "Escape") {
+    closeChat();
+  }
 
- if(e.key==="Escape") {
-  closeChat();
- }
-
+  event.stopPropagation();
 });
 
-document.addEventListener("keydown",e=>{
+/* =========================================================
+   12. DAY AND NIGHT
+========================================================= */
 
- if(e.code==="KeyT" &&
-    document.activeElement!==chatInput) {
+function updateDaylight(delta) {
+  dayTime += delta * 0.008;
+  if (dayTime > 1) dayTime = 0;
 
-  e.preventDefault();
-  openChat();
+  const angle = dayTime * Math.PI * 2;
+  const sunY = Math.sin(angle);
 
- }
-
-});
-
-// ========================================
-// PIXELATED MACE MODEL
-// ========================================
-
-function createMinecraftMace() {
-
- const mace=new THREE.Group();
-
- const metal=new THREE.MeshLambertMaterial({
-  color:0x777d83
- });
-
- const darkMetal=new THREE.MeshLambertMaterial({
-  color:0x353b43
- });
-
- const gold=new THREE.MeshLambertMaterial({
-  color:0xc6a34d
- });
-
- const handle=new THREE.MeshLambertMaterial({
-  color:0x54351f
- });
-
- function part(w,h,d,x,y,z,material) {
-
-  const mesh=new THREE.Mesh(
-   new THREE.BoxGeometry(w,h,d),
-   material
+  sun.position.set(
+    Math.cos(angle) * 40,
+    sunY * 45 + 10,
+    20
   );
 
-  mesh.position.set(x,y,z);
-  mesh.castShadow=true;
+  sunBall.position.copy(sun.position);
 
-  mace.add(mesh);
+  const daylight = Math.max(0.12, sunY * 0.7 + 0.4);
+  sun.intensity = daylight * 1.7;
+  ambientLight.intensity = 0.45 + daylight * 0.8;
 
-  return mesh;
- }
+  const skyColor = new THREE.Color().setHSL(
+    0.56,
+    0.55,
+    0.22 + daylight * 0.38
+  );
 
- // Long dark handle
- part(0.13,1.35,0.13,0,-0.55,0,handle);
-
- // Handle bands
- part(0.17,0.09,0.17,0,-0.05,0,gold);
- part(0.17,0.09,0.17,0,-0.75,0,darkMetal);
-
- // Large mace head
- part(0.85,0.9,0.85,0,0.55,0,darkMetal);
-
- // Metal center
- part(0.65,0.72,0.65,0,0.55,0,metal);
-
- // Gold decorative details
- part(0.9,0.1,0.9,0,0.95,0,gold);
- part(0.9,0.1,0.9,0,0.15,0,gold);
-
- // Center details
- part(0.12,0.65,0.12,0,0.55,0,gold);
-
- return mace;
+  scene.background.copy(skyColor);
+  scene.fog.color.copy(skyColor);
 }
 
-// Replace your previous mace equip function
-// with this one.
+/* =========================================================
+   13. HUD AND MESSAGES
+========================================================= */
 
-function equipWeapon(name) {
-
- handWeapon.clear();
-
- let weapon;
-
- if(name==="mace") {
-  weapon=createMinecraftMace();
- } else {
-  const material=name.split("_")[0];
-  weapon=createSword(material);
- }
-
- handWeapon.add(weapon);
-
- handWeapon.position.set(
-  0.55,-0.45,-0.85
- );
-
- equipment.weapon=name;
+function showMessage(text) {
+  const element = document.getElementById("message");
+  element.textContent = text;
+  element.style.opacity = 1;
+  messageTimer = 2;
 }
 
-// ========================================
-// CHAT STARTER MESSAGE
-// ========================================
+function updateHUD(delta) {
+  document.getElementById("healthFill").style.width =
+    (health / 20 * 100) + "%";
 
-addChatMessage("Welcome to BlockCraft!");
-addChatMessage("Press T to chat.");
+  document.getElementById("foodFill").style.width =
+    (hunger / 20 * 100) + "%";
+
+  document.getElementById("armorText").textContent =
+    "Armor: " + armor;
+
+  document.getElementById("positionText").textContent =
+    "Position: " +
+    Math.round(player.x) + ", " +
+    Math.round(player.y) + ", " +
+    Math.round(player.z);
+
+  if (messageTimer > 0) {
+    messageTimer -= delta;
+    if (messageTimer <= 0) {
+      document.getElementById("message").style.opacity = 0;
+    }
+  }
+
+  if (health <= 0) {
+    health = 20;
+    hunger = 20;
+    player.x = 0;
+    player.z = 0;
+    player.y = 12;
+    showMessage("You respawned!");
+  }
+}
+
+/* =========================================================
+   14. KEYBOARD AND MOUSE ACTIONS
+========================================================= */
+
+window.addEventListener("keydown", event => {
+  if (event.target === chatInput) return;
+
+  if (event.code === "Escape") {
+    if (inventoryOpen) {
+      inventoryOpen = false;
+      document.getElementById("inventory").style.display = "none";
+    }
+    isDragging = false;
+    return;
+  }
+
+  if (event.code === "KeyT" && playing && !inventoryOpen) {
+    openChat();
+    return;
+  }
+
+  if (event.code === "KeyE" && playing && !chatOpen) {
+    inventoryOpen = !inventoryOpen;
+    document.getElementById("inventory").style.display =
+      inventoryOpen ? "block" : "none";
+    if (inventoryOpen) updateInventory();
+    return;
+  }
+
+  if (event.code.startsWith("Digit")) {
+    const number = Number(event.code.replace("Digit", ""));
+    if (number >= 1 && number <= 9) {
+      selectSlot(number - 1);
+      equipSelectedWeapon();
+    }
+  }
+
+  keys[event.code] = true;
+});
+
+window.addEventListener("keyup", event => {
+  keys[event.code] = false;
+});
+
+renderer.domElement.addEventListener("mousedown", event => {
+  if (!playing || inventoryOpen || chatOpen) return;
+
+  if (event.button === 0) {
+    const selected = hotbarItems[selectedSlot];
+
+    if (selected === "sword" || selected === "mace") {
+      swingWeapon();
+    } else {
+      mineBlock();
+    }
+  }
+
+  if (event.button === 2) {
+    placeBlock();
+  }
+});
+
+/* =========================================================
+   15. GAME LOOP
+========================================================= */
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  const delta = Math.min(clock.getDelta(), 0.04);
+
+  if (playing) {
+    movePlayer(delta);
+    updateMobs(delta);
+    updateDaylight(delta);
+    updateWeapon(delta);
+    updateHUD(delta);
+
+    attackCooldown -= delta;
+
+    // Hunger slowly decreases while playing.
+    if (Math.random() < delta * 0.015) {
+      hunger = Math.max(0, hunger - 1);
+    }
+
+    if (hunger === 0 && Math.random() < delta * 0.3) {
+      health = Math.max(1, health - 1);
+    }
+
+    updateCamera();
+  }
+
+  renderer.render(scene, camera);
+}
+
+/* =========================================================
+   16. START GAME
+========================================================= */
+
+function startGame() {
+  if (playing) return;
+
+  playing = true;
+  document.getElementById("startScreen").style.display = "none";
+
+  player.x = 0;
+  player.z = 0;
+  player.y = terrainHeight(0, 0) + 2;
+
+  updateCamera();
+  equipSelectedWeapon();
+
+  addChatMessage("Welcome to BlockCraft!");
+  addChatMessage("You are playing in single-player mode.");
+  showMessage("Welcome to your world!");
+}
+
+document.getElementById("startButton").addEventListener("click", startGame);
+
+/* =========================================================
+   17. RESIZE
+========================================================= */
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* =========================================================
+   18. BUILD EVERYTHING
+========================================================= */
+
+generateWorld();
+spawnMobs();
+buildHotbar();
+updateInventory();
+createSword();
+updateCamera();
+animate();
+
+</script>
+</body>
+</html>
